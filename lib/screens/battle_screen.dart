@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/themed_background.dart';
 import '../data/game_data.dart';
 import '../models/codemon.dart';
 import '../models/enemy.dart';
@@ -50,6 +51,14 @@ class _BattleScreenState extends State<BattleScreen>
 
   String message = 'BATTLE START!';
 
+  // Dialog pembuka dan penutup pertarungan.
+  bool showIntro = true;
+  int introStep = 0;
+  bool showCapsuleThrow = false;
+  bool showEndDialogue = false;
+  String endDialogueText = '';
+  bool endDialogueFromPlayer = true;
+
   final List<_QuestionEntry> _questionDeck = [];
 
   _QuestionEntry? _currentEntry;
@@ -84,9 +93,6 @@ class _BattleScreenState extends State<BattleScreen>
 
     _buildQuestionDeck();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _startBattleCountdown();
-    });
   }
 
   @override
@@ -181,6 +187,41 @@ class _BattleScreenState extends State<BattleScreen>
     _displayedOptions = originalOptions;
 
     _correctDisplayIndex = _displayedOptions.indexOf(correctAnswer);
+  }
+
+  // ============================================================
+  // BATTLE DIALOGUE
+  // ============================================================
+
+  void _advanceIntro() {
+    GameAudio.dialogue();
+
+    if (introStep == 0) {
+      setState(() => introStep = 1);
+      return;
+    }
+
+    setState(() => showIntro = false);
+    _startBattleCountdown();
+  }
+
+  Future<void> _playEndDialogue({
+    required String text,
+    required bool fromPlayer,
+  }) async {
+    if (!mounted) return;
+
+    setState(() {
+      showEndDialogue = true;
+      endDialogueText = text;
+      endDialogueFromPlayer = fromPlayer;
+    });
+    await GameAudio.dialogue();
+    await Future.delayed(const Duration(milliseconds: 1500));
+
+    if (mounted) {
+      setState(() => showEndDialogue = false);
+    }
   }
 
   // ============================================================
@@ -324,6 +365,8 @@ class _BattleScreenState extends State<BattleScreen>
     });
 
     final correct = index == _correctDisplayIndex;
+    widget.game.recordAnswer(_currentEntry!.language, correct: correct);
+    widget.onChanged();
 
     if (correct) {
       await GameAudio.correct();
@@ -372,6 +415,11 @@ class _BattleScreenState extends State<BattleScreen>
       showQuestion = false;
       message = 'WAKTU HABIS!';
     });
+
+    if (_currentEntry != null) {
+      widget.game.recordAnswer(_currentEntry!.language, correct: false);
+      widget.onChanged();
+    }
 
     await GameAudio.wrong();
 
@@ -512,6 +560,7 @@ class _BattleScreenState extends State<BattleScreen>
   // ============================================================
 
   Future<void> _finishVictory() async {
+    if (battleFinished) return;
     battleFinished = true;
     showQuestion = false;
 
@@ -523,18 +572,7 @@ class _BattleScreenState extends State<BattleScreen>
       rewardExp: widget.enemy.rewardExp,
     );
 
-    OwnedCodemon? captured;
-
-    final roll = _random.nextDouble();
-
-    if (roll < widget.enemy.captureChance) {
-      captured = widget.game.captureCodemon(widget.enemy.id);
-    }
-
-    widget.onChanged();
-
     await GameAudio.victory();
-
     if (!mounted) return;
 
     setState(() {
@@ -542,12 +580,39 @@ class _BattleScreenState extends State<BattleScreen>
       message = 'VICTORY!';
     });
 
-    await Future.delayed(
-      const Duration(milliseconds: 500),
+    await _playEndDialogue(
+      text: 'Kerja bagus! Kita berhasil mengalahkannya!',
+      fromPlayer: true,
     );
+
+    // Hasil capture ditentukan sekali di sini. Animasi spinner hanya
+    // memvisualisasikan hasil random yang benar-benar sudah diperoleh.
+    final roll = _random.nextDouble();
+    final captureSucceeded = roll < widget.enemy.captureChance;
+    final captured = captureSucceeded
+        ? widget.game.captureCodemon(widget.enemy.id)
+        : null;
+    final success = captured != null;
+
+    widget.onChanged();
 
     if (!mounted) return;
 
+    setState(() => showCapsuleThrow = true);
+    await Future.delayed(const Duration(milliseconds: 1100));
+    if (!mounted) return;
+    setState(() => showCapsuleThrow = false);
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _CaptureSpinnerDialog(
+        success: success,
+        chance: widget.enemy.captureChance,
+      ),
+    );
+
+    if (!mounted) return;
     await _showResult(captured);
   }
 
@@ -556,13 +621,12 @@ class _BattleScreenState extends State<BattleScreen>
   // ============================================================
 
   Future<void> _finishDefeat() async {
+    if (battleFinished) return;
     battleFinished = true;
     showQuestion = false;
 
     _stopQuestionTimer();
-
     await GameAudio.defeat();
-
     if (!mounted) return;
 
     setState(() {
@@ -570,12 +634,12 @@ class _BattleScreenState extends State<BattleScreen>
       message = 'DEFEAT';
     });
 
-    await Future.delayed(
-      const Duration(milliseconds: 500),
+    await _playEndDialogue(
+      text: 'Hahaha! Tim kamu belum cukup kuat untuk mengalahkanku!',
+      fromPlayer: false,
     );
 
     if (!mounted) return;
-
     await _showResult(null);
   }
 
@@ -589,59 +653,192 @@ class _BattleScreenState extends State<BattleScreen>
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(
-            playerWon ? 'VICTORY!' : 'DEFEAT',
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                playerWon ? Icons.emoji_events : Icons.refresh,
-                size: 65,
-                color: playerWon ? Colors.amber : Colors.redAccent,
-              ),
-              const SizedBox(height: 12),
-              if (playerWon) ...[
-                Text(
-                  '+${widget.enemy.rewardCoins} Coin',
-                ),
-                Text(
-                  '+${widget.enemy.rewardExp} EXP',
-                ),
-                const SizedBox(height: 12),
-                if (captured != null)
-                  Text(
-                    '${captured.name} DIDAPAT!',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 18,
-                    ),
-                  )
-                else
-                  Text(
-                    'Codemon belum berhasil didapat.\n'
-                    'Chance: ${(widget.enemy.captureChance * 100).round()}%',
-                    textAlign: TextAlign.center,
-                  ),
-              ] else
-                const Text(
-                  'Coba lagi setelah level dan tim kamu lebih siap.',
-                  textAlign: TextAlign.center,
-                ),
-            ],
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.pop(context);
-              },
-              child: const Text('KEMBALI'),
+      builder: (dialogContext) {
+        final won = playerWon;
+        return Dialog(
+          backgroundColor: const Color(0xFF151B2B),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: BorderSide(
+              color: won ? const Color(0xFFFBBF24) : const Color(0xFF64748B),
+              width: 2,
             ),
-          ],
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 82,
+                    height: 82,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: (won ? Colors.amber : Colors.blueGrey)
+                          .withValues(alpha: .16),
+                    ),
+                    child: Icon(
+                      won ? Icons.emoji_events_rounded : Icons.replay_rounded,
+                      size: 48,
+                      color: won ? Colors.amber : Colors.blueGrey.shade200,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    won ? 'BATTLE CLEAR!' : 'BATTLE FAILED',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: won ? Colors.amber : Colors.white,
+                      fontSize: 25,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    won
+                        ? 'Kemenangan berhasil dicatat. Ini reward kamu!'
+                        : 'Jangan menyerah. Perkuat Codemon dan coba lagi.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, height: 1.4),
+                  ),
+                  if (won) ...[
+                    const SizedBox(height: 22),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _RewardTile(
+                            icon: Icons.monetization_on_rounded,
+                            label: 'COINS',
+                            value: '+${widget.enemy.rewardCoins}',
+                            color: const Color(0xFFFBBF24),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _RewardTile(
+                            icon: Icons.bolt_rounded,
+                            label: 'EXPERIENCE',
+                            value: '+${widget.enemy.rewardExp} XP',
+                            color: const Color(0xFF60A5FA),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: captured == null
+                            ? Colors.white.withValues(alpha: .06)
+                            : const Color(0xFF16A34A).withValues(alpha: .14),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: captured == null
+                              ? Colors.white12
+                              : const Color(0xFF22C55E),
+                        ),
+                      ),
+                      child: captured == null
+                          ? Column(
+                              children: [
+                                const Icon(Icons.catching_pokemon_rounded,
+                                    color: Colors.white54, size: 34),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'CAPTURE BELUM BERHASIL',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Peluang capture ${(widget.enemy.captureChance * 100).round()}%. Coba lagi di pertarungan berikutnya.',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Colors.white60),
+                                ),
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                Image.asset(
+                                  captured.image,
+                                  width: 68,
+                                  height: 68,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.pets,
+                                    color: Colors.white,
+                                    size: 48,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'NEW CODEMON!',
+                                        style: TextStyle(
+                                          color: Color(0xFF4ADE80),
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      Text(
+                                        captured.name,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 18,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${captured.language}  •  DMG ${captured.damage}',
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.check_circle,
+                                    color: Color(0xFF4ADE80), size: 28),
+                              ],
+                            ),
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(dialogContext).pop();
+                        Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      label: const Text('KEMBALI KE WORLD'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: won
+                            ? const Color(0xFF7C3AED)
+                            : const Color(0xFF475569),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         );
       },
     );
@@ -845,29 +1042,9 @@ class _BattleScreenState extends State<BattleScreen>
           // BACKGROUND
           // ======================================================
 
-          Image.asset(
-            'assets/backgrounds/battle_bg.png',
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) {
-              return Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xFF06152F),
-                      Color(0xFF101A45),
-                      Color(0xFF050916),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-              );
-            },
-          ),
+          const ThemedBackground(assetPath: 'assets/backgrounds/battle_bg.png', darkOverlay: .16),
 
-          Container(
-            color: Colors.black.withValues(alpha: .16),
-          ),
+          
 
           SafeArea(
             child: Column(
@@ -1309,6 +1486,135 @@ class _BattleScreenState extends State<BattleScreen>
             ),
           ),
 
+          if (showIntro)
+            _BattleIntroOverlay(
+              playerName: widget.game.playerName,
+              enemyName: widget.enemy.name,
+              enemyImage: widget.enemy.image,
+              step: introStep,
+              onContinue: _advanceIntro,
+            ),
+
+          if (showEndDialogue)
+            Positioned(
+              left: 22,
+              right: 22,
+              bottom: 28,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: Container(
+                  key: ValueKey(endDialogueText),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF151B2B),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: endDialogueFromPlayer
+                          ? const Color(0xFF8B5CF6)
+                          : const Color(0xFFEF4444),
+                      width: 2,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black45, blurRadius: 18),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        endDialogueFromPlayer ? Icons.person : Icons.pets,
+                        color: endDialogueFromPlayer
+                            ? const Color(0xFFC4B5FD)
+                            : const Color(0xFFFCA5A5),
+                        size: 30,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              endDialogueFromPlayer
+                                  ? widget.game.playerName
+                                  : widget.enemy.name,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            Text(
+                              endDialogueText,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+          IgnorePointer(
+            child: Center(
+              child: AnimatedOpacity(
+                opacity: showCapsuleThrow ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: AnimatedScale(
+                  scale: showCapsuleThrow ? 1 : .15,
+                  duration: const Duration(milliseconds: 750),
+                  curve: Curves.elasticOut,
+                  child: AnimatedRotation(
+                    turns: showCapsuleThrow ? 2.5 : -1,
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutBack,
+                    child: Container(
+                      width: 76,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(50),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFEF4444), Color(0xFFEF4444), Colors.white, Colors.white],
+                          stops: [0, .48, .5, 1],
+                        ),
+                        border: Border.all(color: Colors.white, width: 4),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black54, blurRadius: 24, spreadRadius: 5),
+                        ],
+                      ),
+                      child: Center(
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.black87, width: 4),
+                          ),
+                          child: Center(
+                            child: Container(
+                              width: 9,
+                              height: 9,
+                              decoration: const BoxDecoration(
+                                color: Colors.black87,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
           // =========================================================
           // QUESTION POPUP
           // =========================================================
@@ -1324,6 +1630,333 @@ class _BattleScreenState extends State<BattleScreen>
               onClose: _closeQuestion,
               language: _currentEntry?.language ?? '',
             ),
+        ],
+      ),
+    );
+  }
+}
+
+// ==================================================================
+// BATTLE INTRO DIALOGUE
+// ==================================================================
+
+class _BattleIntroOverlay extends StatelessWidget {
+  final String playerName;
+  final String enemyName;
+  final String enemyImage;
+  final int step;
+  final VoidCallback onContinue;
+
+  const _BattleIntroOverlay({
+    required this.playerName,
+    required this.enemyName,
+    required this.enemyImage,
+    required this.step,
+    required this.onContinue,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isPlayer = step == 0;
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black.withValues(alpha: .78),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(22),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 430),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isPlayer)
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: -.25, end: .25),
+                  duration: const Duration(milliseconds: 500),
+                  curve: Curves.easeInOut,
+                  builder: (context, value, child) => Transform.rotate(
+                    angle: value,
+                    child: child,
+                  ),
+                  child: const Icon(Icons.waving_hand_rounded,
+                      color: Color(0xFFFBBF24), size: 62),
+                )
+              else
+                Image.asset(
+                  enemyImage,
+                  width: 125,
+                  height: 125,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.pets,
+                    size: 100,
+                    color: Colors.white70,
+                  ),
+                ),
+              const SizedBox(height: 18),
+              Text(
+                isPlayer ? playerName : enemyName,
+                style: TextStyle(
+                  color: isPlayer ? const Color(0xFFC4B5FD) : const Color(0xFFFCA5A5),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: Container(
+                  key: ValueKey(step),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF20283B),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isPlayer ? const Color(0xFF8B5CF6) : const Color(0xFFEF4444),
+                      width: 2,
+                    ),
+                  ),
+                  child: Text(
+                    isPlayer
+                        ? 'Ayo, ${enemyName} ada di depan kita. Siap bertarung?'
+                        : 'Kau pikir bisa mengalahkanku? Buktikan kemampuanmu!'
+                    ,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onContinue,
+                  icon: Icon(isPlayer ? Icons.arrow_forward_rounded : Icons.sports_martial_arts),
+                  label: Text(isPlayer ? 'LANJUT' : 'MULAI BATTLE'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF7C3AED),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ==================================================================
+// CAPTURE SPINNER
+// ==================================================================
+
+class _CaptureSpinnerDialog extends StatefulWidget {
+  final bool success;
+  final double chance;
+
+  const _CaptureSpinnerDialog({
+    required this.success,
+    required this.chance,
+  });
+
+  @override
+  State<_CaptureSpinnerDialog> createState() => _CaptureSpinnerDialogState();
+}
+
+class _CaptureSpinnerDialogState extends State<_CaptureSpinnerDialog>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2600),
+    );
+    _controller.forward().whenComplete(() {
+      if (mounted) setState(() => _finished = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final resultColor = widget.success
+        ? const Color(0xFF22C55E)
+        : const Color(0xFFEF4444);
+    return Dialog(
+      backgroundColor: const Color(0xFF151B2B),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'CAPSULE CAPTURE',
+              style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Spinner sedang menentukan hasil capture...',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white60),
+            ),
+            const SizedBox(height: 22),
+            SizedBox(
+              width: 190,
+              height: 190,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, child) => Transform.rotate(
+                      angle: _controller.value *
+                          (pi * 10 + (widget.success ? -pi / 12 : pi / 12)),
+                      child: child,
+                    ),
+                    child: CustomPaint(
+                      size: const Size(180, 180),
+                      painter: _CaptureWheelPainter(),
+                    ),
+                  ),
+                  Container(
+                    width: 70,
+                    height: 70,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF151B2B),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                    ),
+                    child: Icon(
+                      _finished
+                          ? (widget.success ? Icons.check_rounded : Icons.close_rounded)
+                          : Icons.catching_pokemon_rounded,
+                      color: _finished ? resultColor : Colors.white,
+                      size: 42,
+                    ),
+                  ),
+                  const Positioned(
+                    top: -1,
+                    child: Icon(Icons.arrow_drop_down, color: Colors.white, size: 38),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _finished
+                  ? (widget.success ? 'CAPTURE BERHASIL!' : 'CAPTURE GAGAL!')
+                  : 'ROLLING...',
+              style: TextStyle(color: _finished ? resultColor : Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Peluang: ${(widget.chance * 100).round()}%',
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+            if (_finished) ...[
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: resultColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                  child: const Text('LANJUTKAN'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CaptureWheelPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
+    final paint = Paint()..style = PaintingStyle.fill;
+    const slices = 12;
+    for (var i = 0; i < slices; i++) {
+      paint.color = i.isEven
+          ? const Color(0xFF22C55E)
+          : const Color(0xFFEF4444);
+      final start = -pi / 2 + (2 * pi * i / slices);
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        start,
+        2 * pi / slices,
+        true,
+        paint,
+      );
+    }
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..color = Colors.white,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _RewardTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+
+  const _RewardTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: color.withValues(alpha: .55)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 27),
+          const SizedBox(height: 6),
+          Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 3),
+          Text(value, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
         ],
       ),
     );

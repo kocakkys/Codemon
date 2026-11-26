@@ -20,6 +20,18 @@ class GameState {
   int coins = 100;
   int potions = 3;
 
+  // Preferensi player. Akun lama otomatis menggunakan nilai default.
+  bool isDarkMode = true;
+  bool musicEnabled = true;
+  bool soundEnabled = true;
+
+  // Statistik belajar per bahasa pemrograman.
+  final Map<String, Map<String, int>> learningStats = {
+    'HTML': {'correct': 0, 'incorrect': 0},
+    'CSS': {'correct': 0, 'incorrect': 0},
+    'JavaScript': {'correct': 0, 'incorrect': 0},
+  };
+
   final Random _random = Random();
 
   final Map<String, int> wins = {
@@ -65,6 +77,14 @@ class GameState {
       'hp': hp,
       'coins': coins,
       'potions': potions,
+      'preferences': {
+        'isDarkMode': isDarkMode,
+        'musicEnabled': musicEnabled,
+        'soundEnabled': soundEnabled,
+      },
+      'learningStats': learningStats.map(
+        (key, value) => MapEntry(key, Map<String, int>.from(value)),
+      ),
       'wins': Map<String, int>.from(wins),
       'ownedCodemons': ownedCodemons.map((codemon) {
         return {
@@ -109,6 +129,28 @@ class GameState {
 
     coins = (data['coins'] as num?)?.toInt() ?? 100;
     potions = (data['potions'] as num?)?.toInt() ?? 3;
+
+    // Preferensi: akun lama tetap mendapat dark mode dan audio aktif.
+    final preferences = data['preferences'];
+    if (preferences is Map) {
+      isDarkMode = preferences['isDarkMode'] as bool? ?? true;
+      musicEnabled = preferences['musicEnabled'] as bool? ?? true;
+      soundEnabled = preferences['soundEnabled'] as bool? ?? true;
+    }
+
+    // Statistik belajar dimuat secara defensif agar data akun lama aman.
+    final savedLearningStats = data['learningStats'];
+    if (savedLearningStats is Map) {
+      for (final language in learningStats.keys) {
+        final saved = savedLearningStats[language];
+        if (saved is Map) {
+          learningStats[language] = {
+            'correct': (saved['correct'] as num?)?.toInt() ?? 0,
+            'incorrect': (saved['incorrect'] as num?)?.toInt() ?? 0,
+          };
+        }
+      }
+    }
 
     // Muat kemenangan.
     final savedWins = data['wins'];
@@ -181,6 +223,85 @@ class GameState {
         activeSlots[i] = null;
       }
     }
+  }
+
+  // ============================================================
+  // LEARNING ANALYTICS
+  // ============================================================
+
+  void recordAnswer(String language, {required bool correct}) {
+    final key = _normaliseLanguage(language);
+    final stats = learningStats.putIfAbsent(
+      key,
+      () => {'correct': 0, 'incorrect': 0},
+    );
+    final field = correct ? 'correct' : 'incorrect';
+    stats[field] = (stats[field] ?? 0) + 1;
+  }
+
+  String _normaliseLanguage(String language) {
+    final value = language.trim().toLowerCase();
+    if (value == 'javascript' || value == 'js') return 'JavaScript';
+    if (value == 'css') return 'CSS';
+    return 'HTML';
+  }
+
+  int get totalCorrectAnswers => learningStats.values.fold(
+        0,
+        (total, item) => total + (item['correct'] ?? 0),
+      );
+
+  int get totalIncorrectAnswers => learningStats.values.fold(
+        0,
+        (total, item) => total + (item['incorrect'] ?? 0),
+      );
+
+  int get totalAnswered => totalCorrectAnswers + totalIncorrectAnswers;
+
+  double accuracyFor(String language) {
+    final stats = learningStats[_normaliseLanguage(language)] ?? {};
+    final correct = stats['correct'] ?? 0;
+    final total = correct + (stats['incorrect'] ?? 0);
+    return total == 0 ? 0 : correct / total;
+  }
+
+  String get recommendedLanguage {
+    const languages = ['HTML', 'CSS', 'JavaScript'];
+    // Prioritaskan bahasa dengan akurasi terendah yang sudah pernah dijawab.
+    final attempted = languages.where((language) {
+      final stats = learningStats[language]!;
+      return (stats['correct'] ?? 0) + (stats['incorrect'] ?? 0) > 0;
+    }).toList();
+
+    if (attempted.isEmpty) return 'HTML';
+    attempted.sort((a, b) => accuracyFor(a).compareTo(accuracyFor(b)));
+    return attempted.first;
+  }
+
+  String get learningRecommendation {
+    if (totalAnswered == 0) {
+      return 'Mulai bertarung dan jawab beberapa soal. Codemon akan menganalisis kemampuanmu.';
+    }
+    final language = recommendedLanguage;
+    final accuracy = (accuracyFor(language) * 100).round();
+    if (accuracy < 60) {
+      return 'Perdalam dasar $language. Akurasi jawabanmu masih $accuracy%, jadi coba ulangi konsep dasarnya.';
+    }
+    if (accuracy < 80) {
+      return 'Kemampuan $language mulai berkembang ($accuracy%). Latih lagi dengan soal yang lebih bervariasi.';
+    }
+    return '$language sudah menjadi kekuatanmu ($accuracy%). Pertahankan dan lanjutkan eksplorasi materi berikutnya.';
+  }
+
+  List<String> get unlockedAchievements {
+    final result = <String>[];
+    if (totalCorrectAnswers >= 1) result.add('first_correct');
+    if (totalCorrectAnswers >= 10) result.add('quick_learner');
+    if (totalCorrectAnswers >= 50) result.add('coding_master');
+    if (wins.values.fold<int>(0, (a, b) => a + b) >= 1) result.add('first_win');
+    if (ownedCodemons.length >= 3) result.add('codemon_collector');
+    if (level >= 5) result.add('level_five');
+    return result;
   }
 
   // ============================================================
@@ -278,7 +399,7 @@ class GameState {
   int get battlePoint {
     return ownedCodemons.fold(
       0,
-      (sum, codemon) => sum + codemon.damage,
+      (total, codemon) => total + codemon.damage,
     );
   }
 
@@ -499,7 +620,7 @@ class GameState {
 
     final totalDamage = candidates.fold<int>(
       0,
-      (sum, codemon) => sum + codemon.damage,
+      (total, codemon) => total + codemon.damage,
     );
 
     final mergedDamage = (totalDamage * 0.75).floor();

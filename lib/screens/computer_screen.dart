@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/themed_background.dart';
 import '../models/codemon.dart';
 import '../models/game_state.dart';
 
@@ -124,7 +125,7 @@ class _ComputerScreenState extends State<ComputerScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text(
+          title: Text(
             'MERGE CODEMON',
             style: TextStyle(
               fontWeight: FontWeight.w900,
@@ -167,7 +168,7 @@ class _ComputerScreenState extends State<ComputerScreen> {
                 ),
               ),
               const SizedBox(height: 5),
-              const Text(
+              Text(
                 'Potongan Merge: 25%',
                 style: TextStyle(
                   color: Colors.redAccent,
@@ -228,20 +229,12 @@ class _ComputerScreenState extends State<ComputerScreen> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          'assets/backgrounds/computer_bg.png',
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) {
-            return Container(
-              color: const Color(0xFF071225),
-            );
-          },
-        ),
+        const ThemedBackground(assetPath: 'assets/backgrounds/computer_bg.png', darkOverlay: .30),
         SafeArea(
           child: Column(
             children: [
               const SizedBox(height: 15),
-              const Text(
+              Text(
                 'COMPUTER',
                 style: TextStyle(
                   fontSize: 30,
@@ -249,10 +242,10 @@ class _ComputerScreenState extends State<ComputerScreen> {
                   letterSpacing: 2,
                 ),
               ),
-              const Text(
+              Text(
                 'CODEMON COLLECTION',
                 style: TextStyle(
-                  color: Colors.white60,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   letterSpacing: 2,
                 ),
               ),
@@ -263,13 +256,13 @@ class _ComputerScreenState extends State<ComputerScreen> {
                 ),
                 padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: .45),
+                  color: Theme.of(context).colorScheme.surface.withValues(alpha: .90),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Battle Point',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
@@ -373,10 +366,10 @@ class _CodemonCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .55),
+        color: Theme.of(context).colorScheme.surface.withValues(alpha: .92),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: equipped ? Colors.greenAccent : Colors.white12,
+          color: equipped ? Colors.greenAccent : Theme.of(context).dividerColor,
           width: equipped ? 2 : 1,
         ),
       ),
@@ -403,8 +396,8 @@ class _CodemonCard extends StatelessWidget {
           ),
           Text(
             'Lv ${codemon.level}',
-            style: const TextStyle(
-              color: Colors.white60,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 3),

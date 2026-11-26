@@ -10,6 +10,7 @@ import 'screens/auth_screen.dart';
 import 'screens/bag_screen.dart';
 import 'screens/computer_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/settings_screen.dart';
 import 'screens/store_screen.dart';
 import 'screens/world_screen.dart';
 import 'services/game_save_service.dart';
@@ -28,32 +29,75 @@ Future<void> main() async {
   runApp(const CodemonApp());
 }
 
-class CodemonApp extends StatelessWidget {
+class CodemonApp extends StatefulWidget {
   const CodemonApp({super.key});
+
+  @override
+  State<CodemonApp> createState() => _CodemonAppState();
+}
+
+class _CodemonAppState extends State<CodemonApp> {
+  ThemeMode _themeMode = ThemeMode.dark;
+
+  void _setDarkMode(bool enabled) {
+    setState(() => _themeMode = enabled ? ThemeMode.dark : ThemeMode.light);
+  }
+
+  ThemeData _darkTheme() => ThemeData(
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF38BDF8), brightness: Brightness.dark),
+        scaffoldBackgroundColor: const Color(0xFF071225),
+        appBarTheme: const AppBarTheme(
+            backgroundColor: Color(0xFF0B1930),
+            foregroundColor: Colors.white,
+            elevation: 0),
+        navigationBarTheme: const NavigationBarThemeData(
+            backgroundColor: Color(0xFF0B1930),
+            indicatorColor: Color(0xFF16466B)),
+        cardTheme: const CardThemeData(color: Color(0xFF13233B)),
+        useMaterial3: true,
+      );
+
+  ThemeData _lightTheme() => ThemeData(
+        brightness: Brightness.light,
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF3867D6), brightness: Brightness.light),
+        scaffoldBackgroundColor: const Color(0xFFF3F6FC),
+        appBarTheme: const AppBarTheme(
+            backgroundColor: Color(0xFFFFFFFF),
+            foregroundColor: Color(0xFF172033),
+            elevation: 0,
+            surfaceTintColor: Colors.transparent),
+        navigationBarTheme: const NavigationBarThemeData(
+            backgroundColor: Color(0xFFFFFFFF),
+            indicatorColor: Color(0xFFDCE8FF)),
+        cardTheme: const CardThemeData(color: Color(0xFFFFFFFF)),
+        useMaterial3: true,
+      );
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Codemon',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF38BDF8),
-          brightness: Brightness.dark,
-        ),
-        scaffoldBackgroundColor: const Color(0xFF071225),
-        useMaterial3: true,
-      ),
-      home: const SplashScreen(
-        nextScreen: AuthGate(),
-      ),
+      theme: _lightTheme(),
+      darkTheme: _darkTheme(),
+      themeMode: _themeMode,
+      home: SplashScreen(
+          nextScreen: AuthGate(
+        isDarkMode: _themeMode == ThemeMode.dark,
+        onThemeChanged: _setDarkMode,
+      )),
     );
   }
 }
 
 class AuthGate extends StatelessWidget {
-  const AuthGate({super.key});
+  final bool isDarkMode;
+  final ValueChanged<bool> onThemeChanged;
+  const AuthGate(
+      {super.key, required this.isDarkMode, required this.onThemeChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +120,8 @@ class AuthGate extends StatelessWidget {
         return GameHome(
           key: ValueKey(user.uid),
           username: user.displayName,
+          isDarkMode: isDarkMode,
+          onThemeChanged: onThemeChanged,
         );
       },
     );
@@ -84,10 +130,14 @@ class AuthGate extends StatelessWidget {
 
 class GameHome extends StatefulWidget {
   final String? username;
+  final bool isDarkMode;
+  final ValueChanged<bool> onThemeChanged;
 
   const GameHome({
     super.key,
     this.username,
+    required this.isDarkMode,
+    required this.onThemeChanged,
   });
 
   @override
@@ -150,6 +200,7 @@ class _GameHomeState extends State<GameHome> {
         await _saveService.save(game);
       }
 
+      widget.onThemeChanged(game.isDarkMode);
       if (!mounted) return;
 
       setState(() {
@@ -225,6 +276,26 @@ class _GameHomeState extends State<GameHome> {
     if (!saved || !mounted) return;
 
     await FirebaseAuth.instance.signOut();
+  }
+
+  Future<void> _openSettings() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => FractionallySizedBox(
+        heightFactor: 0.78,
+        child: SettingsScreen(
+          game: game,
+          onThemeChanged: widget.onThemeChanged,
+          onChanged: refresh,
+        ),
+      ),
+    );
   }
 
   @override
@@ -303,6 +374,11 @@ class _GameHomeState extends State<GameHome> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings_rounded),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: IconButton(

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/game_state.dart';
+import '../widgets/themed_background.dart';
+import 'learning_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final GameState game;
@@ -20,7 +22,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final ImagePicker picker = ImagePicker();
 
-  // Mengubah foto profil player.
   Future<void> changePhoto() async {
     try {
       final file = await picker.pickImage(
@@ -29,33 +30,19 @@ class _HomeScreenState extends State<HomeScreen> {
         maxWidth: 512,
         maxHeight: 512,
       );
-
       if (file == null || !mounted) return;
-
       final bytes = await file.readAsBytes();
-
       if (!mounted) return;
-
-      setState(() {
-        widget.game.playerPhoto = bytes;
-      });
-
+      setState(() => widget.game.playerPhoto = bytes);
       widget.onChanged();
-
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Foto player berhasil diperbarui!'),
-        ),
+        const SnackBar(content: Text('Foto player berhasil diperbarui!')),
       );
     } catch (e) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal memilih foto: $e'),
-        ),
+        SnackBar(content: Text('Gagal memilih foto: $e')),
       );
     }
   }
@@ -63,294 +50,158 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final game = widget.game;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final foreground = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final panelColor = isDark ? const Color(0xCC081426) : Colors.white.withValues(alpha: .92);
+    final panelBorder = isDark ? Colors.white12 : const Color(0xFFDCE4F1);
 
-    // XP untuk level berikutnya.
     final int xpTarget = game.expNeeded;
     final int currentXp = game.exp.clamp(0, xpTarget);
-    final double xpProgress =
-        xpTarget > 0 ? (currentXp / xpTarget).clamp(0.0, 1.0) : 0.0;
+    final double xpProgress = xpTarget > 0
+        ? (currentXp / xpTarget).clamp(0.0, 1.0)
+        : 0.0;
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Background Home.
-        Image.asset(
-          'assets/backgrounds/home_bg.png',
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) {
-            return Container(
-              color: const Color(0xFF09152E),
-            );
-          },
-        ),
-
-        // Lapisan gelap agar tulisan mudah dibaca.
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.black.withValues(alpha: .15),
-                Colors.black.withValues(alpha: .65),
-              ],
-            ),
-          ),
-        ),
-
+        const ThemedBackground(assetPath: 'assets/backgrounds/home_bg.png', darkOverlay: .38),
         SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 15),
-
-                const SizedBox(height: 5),
-
-                const Text(
-                  'CODING ADVENTURE',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    letterSpacing: 2,
-                  ),
-                ),
-
-                const SizedBox(height: 35),
-
-                // Foto profil player.
-                GestureDetector(
-                  onTap: changePhoto,
-                  child: CircleAvatar(
-                    radius: 65,
-                    backgroundColor: Colors.white,
-                    backgroundImage: game.playerPhoto != null
-                        ? MemoryImage(game.playerPhoto!)
-                        : null,
-                    child: game.playerPhoto == null
-                        ? const Icon(
-                            Icons.person,
-                            size: 70,
-                            color: Colors.black54,
-                          )
-                        : null,
-                  ),
-                ),
-
-                const SizedBox(height: 10),
-
-                // Tombol untuk mengganti foto.
-                TextButton.icon(
-                  onPressed: changePhoto,
-                  icon: const Icon(Icons.camera_alt),
-                  label: const Text('Ubah Foto Player'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFF64D8FF),
-                  ),
-                ),
-
-                const SizedBox(height: 5),
-
-                // Nama player hanya ditampilkan.
-                Text(
-                  game.playerName,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Level dan coin.
-                Row(
-                  children: [
-                    Expanded(
-                      child: _StatCard(
-                        title: 'LEVEL',
-                        value: '${game.level}',
-                        icon: Icons.star,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _StatCard(
-                        title: 'COIN',
-                        value: '${game.coins}',
-                        icon: Icons.monetization_on,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                // Battle Point dan jumlah Codemon.
-                Row(
-                  children: [
-                    Expanded(
-                      child: _StatCard(
-                        title: 'BATTLE POINT',
-                        value: '${game.battlePoint}',
-                        icon: Icons.flash_on,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _StatCard(
-                        title: 'CODEMON',
-                        value: '${game.ownedCodemons.length}',
-                        icon: Icons.pets,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 25),
-
-                // XP Bar.
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: .45),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: Colors.white24,
+                Center(
+                  child: Text(
+                    'CODING ADVENTURE',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: muted,
+                      letterSpacing: 2.2,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
+                ),
+                const SizedBox(height: 24),
+                Center(
                   child: Column(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Row(
-                            children: [
-                              Icon(
-                                Icons.bolt,
-                                color: Color(0xFFFFD54F),
-                                size: 20,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                'PLAYER XP',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                      GestureDetector(
+                        onTap: changePhoto,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: theme.colorScheme.primary, width: 3),
+                            boxShadow: [
+                              BoxShadow(
+                                color: theme.colorScheme.primary.withValues(alpha: .22),
+                                blurRadius: 22,
+                                spreadRadius: 2,
                               ),
                             ],
                           ),
-                          Text('$currentXp/$xpTarget XP'),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: LinearProgressIndicator(
-                          value: xpProgress,
-                          minHeight: 10,
-                          backgroundColor: Colors.white12,
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            Color(0xFFFFD54F),
+                          child: CircleAvatar(
+                            radius: 58,
+                            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                            backgroundImage: game.playerPhoto != null
+                                ? MemoryImage(game.playerPhoto!)
+                                : null,
+                            child: game.playerPhoto == null
+                                ? Icon(Icons.person, size: 62, color: muted)
+                                : null,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          '${(xpProgress * 100).toStringAsFixed(0)}% menuju Level ${game.level + 1}',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
-                          ),
+                      TextButton.icon(
+                        onPressed: changePhoto,
+                        icon: const Icon(Icons.camera_alt_rounded, size: 17),
+                        label: const Text('Ubah Foto Player'),
+                      ),
+                      Text(
+                        game.playerName,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: foreground,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
+                      const SizedBox(height: 4),
+                      Text('PLAYER LEVEL ${game.level}', style: theme.textTheme.labelMedium?.copyWith(color: muted, letterSpacing: 1.4)),
                     ],
                   ),
                 ),
-
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(child: _StatCard(title: 'LEVEL', value: '${game.level}', icon: Icons.stars_rounded, isDark: isDark)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _StatCard(title: 'COIN', value: '${game.coins}', icon: Icons.monetization_on_rounded, isDark: isDark)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: _StatCard(title: 'BATTLE POINT', value: '${game.battlePoint}', icon: Icons.bolt_rounded, isDark: isDark)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _StatCard(title: 'CODEMON', value: '${game.ownedCodemons.length}', icon: Icons.catching_pokemon_rounded, isDark: isDark)),
+                  ],
+                ),
                 const SizedBox(height: 12),
-
-                // HP Bar.
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: .45),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: Colors.white24,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'PLAYER HP',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text('${game.hp}/${game.maxHp}'),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      LinearProgressIndicator(
-                        value: game.maxHp > 0
-                            ? (game.hp / game.maxHp).clamp(0.0, 1.0)
-                            : 0.0,
-                        minHeight: 10,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ],
-                  ),
+                _ProgressPanel(
+                  title: 'PLAYER XP',
+                  value: '$currentXp/$xpTarget XP',
+                  progress: xpProgress,
+                  footer: '${(xpProgress * 100).toStringAsFixed(0)}% menuju Level ${game.level + 1}',
+                  color: const Color(0xFFFFC857),
+                  panelColor: panelColor,
+                  borderColor: panelBorder,
+                  foreground: foreground,
+                  muted: muted,
+                  icon: Icons.bolt_rounded,
                 ),
-
-                const SizedBox(height: 15),
-
-                // Coding Journey.
+                const SizedBox(height: 10),
+                _ProgressPanel(
+                  title: 'PLAYER HP',
+                  value: '${game.hp}/${game.maxHp}',
+                  progress: game.maxHp > 0 ? (game.hp / game.maxHp).clamp(0.0, 1.0) : 0,
+                  color: const Color(0xFF43C98B),
+                  panelColor: panelColor,
+                  borderColor: panelBorder,
+                  foreground: foreground,
+                  muted: muted,
+                  icon: Icons.favorite_rounded,
+                ),
+                const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(17),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: .45),
-                    borderRadius: BorderRadius.circular(22),
+                    color: panelColor,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: panelBorder),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
-                        Icons.code,
-                        size: 42,
-                      ),
-                      const SizedBox(width: 15),
+                      Icon(Icons.code_rounded, size: 38, color: theme.colorScheme.primary),
+                      const SizedBox(width: 14),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'CODING JOURNEY',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 18,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              game.javascriptUnlocked
-                                  ? 'HTML • CSS • JavaScript'
-                                  : game.cssUnlocked
-                                      ? 'HTML • CSS'
-                                      : 'HTML',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                              ),
-                            ),
-                          ],
-                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('CODING JOURNEY', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 4),
+                          Text(
+                            game.javascriptUnlocked ? 'HTML • CSS • JavaScript' : game.cssUnlocked ? 'HTML • CSS' : 'HTML',
+                            style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                          ),
+                        ]),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(height: 30),
+                const Divider(height: 1),
+                const SizedBox(height: 22),
+                LearningSection(game: game),
               ],
             ),
           ),
@@ -364,48 +215,59 @@ class _StatCard extends StatelessWidget {
   final String title;
   final String value;
   final IconData icon;
+  final bool isDark;
 
-  const _StatCard({
-    required this.title,
-    required this.value,
-    required this.icon,
-  });
+  const _StatCard({required this.title, required this.value, required this.icon, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xCC081426) : Colors.white.withValues(alpha: .94),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFDCE4F1)),
+      ),
+      child: Column(children: [
+        Icon(icon, size: 27, color: theme.colorScheme.primary),
+        const SizedBox(height: 6),
+        Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 2),
+        Text(title, textAlign: TextAlign.center, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, letterSpacing: .7)),
+      ]),
+    );
+  }
+}
+
+class _ProgressPanel extends StatelessWidget {
+  final String title;
+  final String value;
+  final double progress;
+  final String? footer;
+  final Color color;
+  final Color panelColor;
+  final Color borderColor;
+  final Color foreground;
+  final Color muted;
+  final IconData icon;
+
+  const _ProgressPanel({required this.title, required this.value, required this.progress, this.footer, required this.color, required this.panelColor, required this.borderColor, required this.foreground, required this.muted, required this.icon});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .48),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: Colors.white12,
-        ),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            icon,
-            size: 30,
-          ),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 10,
-              color: Colors.white60,
-            ),
-          ),
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(color: panelColor, borderRadius: BorderRadius.circular(19), border: Border.all(color: borderColor)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [Icon(icon, color: color, size: 19), const SizedBox(width: 7), Expanded(child: Text(title, style: TextStyle(color: foreground, fontWeight: FontWeight.w900, letterSpacing: .7))), Text(value, style: TextStyle(color: foreground, fontWeight: FontWeight.bold))]),
+        const SizedBox(height: 10),
+        ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: progress, minHeight: 10, backgroundColor: muted.withValues(alpha: .18), valueColor: AlwaysStoppedAnimation(color))),
+        if (footer != null) ...[
+          const SizedBox(height: 7),
+          Align(alignment: Alignment.centerRight, child: Text(footer!, style: TextStyle(color: muted, fontSize: 11))),
         ],
-      ),
+      ]),
     );
   }
 }

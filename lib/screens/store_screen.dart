@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/themed_background.dart';
 import '../models/game_state.dart';
 
 class StoreScreen extends StatelessWidget {
@@ -29,19 +30,13 @@ class StoreScreen extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          'assets/backgrounds/store_bg.png',
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) {
-            return Container(color: const Color(0xFF071225));
-          },
-        ),
+        const ThemedBackground(assetPath: 'assets/backgrounds/store_bg.png', darkOverlay: .30),
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
               children: [
-                const Text(
+                Text(
                   'STORE',
                   style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900),
                 ),
@@ -58,7 +53,7 @@ class StoreScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: .55),
+                    color: Theme.of(context).colorScheme.surface.withValues(alpha: .92),
                     borderRadius: BorderRadius.circular(25),
                   ),
                   child: Column(
@@ -69,7 +64,7 @@ class StoreScreen extends StatelessWidget {
                         color: Colors.redAccent,
                       ),
                       const SizedBox(height: 15),
-                      const Text(
+                      Text(
                         'HEAL POTION',
                         style: TextStyle(
                           fontSize: 24,
@@ -77,12 +72,12 @@ class StoreScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      const Text(
+                      Text(
                         'Memulihkan 40 HP',
-                        style: TextStyle(color: Colors.white60),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 10),
-                      const Text(
+                      Text(
                         '25 COIN',
                         style: TextStyle(
                           color: Colors.amber,
@@ -96,7 +91,7 @@ class StoreScreen extends StatelessWidget {
                         height: 55,
                         child: FilledButton(
                           onPressed: () => buyPotion(context),
-                          child: const Text(
+                          child: Text(
                             'BUY POTION',
                             style: TextStyle(fontWeight: FontWeight.w900),
                           ),

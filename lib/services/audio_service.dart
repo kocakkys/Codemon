@@ -15,6 +15,11 @@ class GameAudio {
     return play('click.wav');
   }
 
+  // Efek suara pendek bergaya 8-bit untuk perpindahan dialog.
+  static Future<void> dialogue() {
+    return play('click.wav');
+  }
+
   static Future<void> countdown() {
     return play('countdown.wav');
   }

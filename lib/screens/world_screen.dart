@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/themed_background.dart';
 import '../data/game_data.dart';
 import '../models/enemy.dart';
 import '../models/game_state.dart';
@@ -154,7 +155,7 @@ class _WorldScreenState extends State<WorldScreen>
               onPressed: () {
                 Navigator.pop(context);
               },
-              child: const Text(
+              child: Text(
                 'TUTUP',
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
@@ -208,28 +209,8 @@ class _WorldScreenState extends State<WorldScreen>
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          'assets/backgrounds/world_bg.png',
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) {
-            return Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF06152F),
-                    Color(0xFF101A45),
-                    Color(0xFF050916),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
-            );
-          },
-        ),
-        Container(
-          color: Colors.black.withValues(alpha: .18),
-        ),
+        const ThemedBackground(assetPath: 'assets/backgrounds/world_bg.png', darkOverlay: .18),
+        
         SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
@@ -240,7 +221,7 @@ class _WorldScreenState extends State<WorldScreen>
             ),
             child: Column(
               children: [
-                const Text(
+                Text(
                   'WORLD',
                   style: TextStyle(
                     fontSize: 32,
@@ -249,10 +230,10 @@ class _WorldScreenState extends State<WorldScreen>
                   ),
                 ),
 
-                const Text(
+                Text(
                   'CODING ADVENTURE',
                   style: TextStyle(
-                    color: Colors.white60,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     letterSpacing: 2,
                     fontWeight: FontWeight.bold,
                   ),
@@ -369,10 +350,10 @@ class _WorldSection extends StatelessWidget {
         18,
       ),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .38),
+        color: Theme.of(context).colorScheme.surface.withValues(alpha: .92),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(
-          color: unlocked ? color.withValues(alpha: .55) : Colors.white12,
+          color: unlocked ? color.withValues(alpha: .55) : Theme.of(context).dividerColor,
           width: 2,
         ),
       ),
@@ -404,8 +385,8 @@ class _WorldSection extends StatelessWidget {
                   children: [
                     Text(
                       worldName,
-                      style: const TextStyle(
-                        color: Colors.white60,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -432,7 +413,7 @@ class _WorldSection extends StatelessWidget {
             height: 70,
             width: double.infinity,
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: .35),
+              color: Theme.of(context).colorScheme.surface.withValues(alpha: .92),
               borderRadius: BorderRadius.circular(18),
             ),
             child: Stack(
@@ -520,7 +501,7 @@ class _WorldSection extends StatelessWidget {
                 icon: const Icon(
                   Icons.assignment,
                 ),
-                label: const Text(
+                label: Text(
                   'LIHAT QUEST UNLOCK',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
@@ -622,7 +603,7 @@ class _FloatingEnemy extends StatelessWidget {
                 width: 105,
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: .35),
+                  color: Theme.of(context).colorScheme.surface.withValues(alpha: .92),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: unlocked ? color : Colors.white24,
@@ -647,10 +628,10 @@ class _FloatingEnemy extends StatelessWidget {
                           );
                         },
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.lock,
                         size: 40,
-                        color: Colors.white54,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
               ),
               const SizedBox(height: 8),
@@ -665,8 +646,8 @@ class _FloatingEnemy extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 'Lv ${enemy.recommendedMin}-${enemy.recommendedMax}',
-                style: const TextStyle(
-                  color: Colors.white60,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
                 ),

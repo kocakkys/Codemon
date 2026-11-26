@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/themed_background.dart';
 import '../models/game_state.dart';
 
 class BagScreen extends StatelessWidget {
@@ -17,27 +18,8 @@ class BagScreen extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          'assets/backgrounds/bag_bg.png',
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) {
-            return Container(
-              color: const Color(0xFF10182D),
-            );
-          },
-        ),
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.black.withValues(alpha: .15),
-                Colors.black.withValues(alpha: .75),
-              ],
-            ),
-          ),
-        ),
+        const ThemedBackground(assetPath: 'assets/backgrounds/bag_bg.png', darkOverlay: .35),
+        
         SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
@@ -45,7 +27,7 @@ class BagScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'BAG',
                   style: TextStyle(
                     fontSize: 32,
@@ -54,10 +36,10 @@ class BagScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 5),
-                const Text(
+                Text(
                   'Barang yang kamu miliki',
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 25),
@@ -79,24 +61,24 @@ class BagScreen extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: .45),
+                    color: Theme.of(context).colorScheme.surface.withValues(alpha: .90),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: Colors.white12,
+                      color: Theme.of(context).dividerColor,
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.info_outline,
-                        color: Colors.white70,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Potion hanya bisa digunakan ketika sedang bertarung.',
                           style: TextStyle(
-                            color: Colors.white70,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -131,10 +113,10 @@ class _ItemCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: .48),
+        color: Theme.of(context).colorScheme.surface.withValues(alpha: .90),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: Colors.white12,
+          color: Theme.of(context).dividerColor,
         ),
       ),
       child: Row(
@@ -143,7 +125,7 @@ class _ItemCard extends StatelessWidget {
             width: 65,
             height: 65,
             decoration: BoxDecoration(
-              color: Colors.white10,
+              color: Theme.of(context).dividerColor.withValues(alpha: .35),
               borderRadius: BorderRadius.circular(18),
             ),
             child: Icon(
@@ -166,8 +148,8 @@ class _ItemCard extends StatelessWidget {
                 const SizedBox(height: 5),
                 Text(
                   description,
-                  style: const TextStyle(
-                    color: Colors.white60,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -179,7 +161,7 @@ class _ItemCard extends StatelessWidget {
               vertical: 8,
             ),
             decoration: BoxDecoration(
-              color: Colors.white10,
+              color: Theme.of(context).dividerColor.withValues(alpha: .35),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
