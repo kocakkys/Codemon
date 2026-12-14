@@ -92,7 +92,6 @@ class _BattleScreenState extends State<BattleScreen>
     );
 
     _buildQuestionDeck();
-
   }
 
   @override
@@ -589,9 +588,8 @@ class _BattleScreenState extends State<BattleScreen>
     // memvisualisasikan hasil random yang benar-benar sudah diperoleh.
     final roll = _random.nextDouble();
     final captureSucceeded = roll < widget.enemy.captureChance;
-    final captured = captureSucceeded
-        ? widget.game.captureCodemon(widget.enemy.id)
-        : null;
+    final captured =
+        captureSucceeded ? widget.game.captureCodemon(widget.enemy.id) : null;
     final success = captured != null;
 
     widget.onChanged();
@@ -779,7 +777,8 @@ class _BattleScreenState extends State<BattleScreen>
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Text(
                                         'NEW CODEMON!',
@@ -1042,9 +1041,8 @@ class _BattleScreenState extends State<BattleScreen>
           // BACKGROUND
           // ======================================================
 
-          const ThemedBackground(assetPath: 'assets/backgrounds/battle_bg.png', darkOverlay: .16),
-
-          
+          const ThemedBackground(
+              assetPath: 'assets/backgrounds/battle_bg.png', darkOverlay: .16),
 
           SafeArea(
             child: Column(
@@ -1579,12 +1577,20 @@ class _BattleScreenState extends State<BattleScreen>
                         gradient: const LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0xFFEF4444), Color(0xFFEF4444), Colors.white, Colors.white],
+                          colors: [
+                            Color(0xFFEF4444),
+                            Color(0xFFEF4444),
+                            Colors.white,
+                            Colors.white
+                          ],
                           stops: [0, .48, .5, 1],
                         ),
                         border: Border.all(color: Colors.white, width: 4),
                         boxShadow: const [
-                          BoxShadow(color: Colors.black54, blurRadius: 24, spreadRadius: 5),
+                          BoxShadow(
+                              color: Colors.black54,
+                              blurRadius: 24,
+                              spreadRadius: 5),
                         ],
                       ),
                       child: Center(
@@ -1697,7 +1703,9 @@ class _BattleIntroOverlay extends StatelessWidget {
               Text(
                 isPlayer ? playerName : enemyName,
                 style: TextStyle(
-                  color: isPlayer ? const Color(0xFFC4B5FD) : const Color(0xFFFCA5A5),
+                  color: isPlayer
+                      ? const Color(0xFFC4B5FD)
+                      : const Color(0xFFFCA5A5),
                   fontSize: 20,
                   fontWeight: FontWeight.w900,
                 ),
@@ -1713,15 +1721,16 @@ class _BattleIntroOverlay extends StatelessWidget {
                     color: const Color(0xFF20283B),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isPlayer ? const Color(0xFF8B5CF6) : const Color(0xFFEF4444),
+                      color: isPlayer
+                          ? const Color(0xFF8B5CF6)
+                          : const Color(0xFFEF4444),
                       width: 2,
                     ),
                   ),
                   child: Text(
                     isPlayer
-                        ? 'Ayo, ${enemyName} ada di depan kita. Siap bertarung?'
-                        : 'Kau pikir bisa mengalahkanku? Buktikan kemampuanmu!'
-                    ,
+                        ? 'Ayo, $enemyName ada di depan kita. Siap bertarung?'
+                        : 'Kau pikir bisa mengalahkanku? Buktikan kemampuanmu!',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white,
@@ -1737,13 +1746,16 @@ class _BattleIntroOverlay extends StatelessWidget {
                 width: double.infinity,
                 child: FilledButton.icon(
                   onPressed: onContinue,
-                  icon: Icon(isPlayer ? Icons.arrow_forward_rounded : Icons.sports_martial_arts),
+                  icon: Icon(isPlayer
+                      ? Icons.arrow_forward_rounded
+                      : Icons.sports_martial_arts),
                   label: Text(isPlayer ? 'LANJUT' : 'MULAI BATTLE'),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF7C3AED),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15)),
                   ),
                 ),
               ),
@@ -1797,9 +1809,8 @@ class _CaptureSpinnerDialogState extends State<_CaptureSpinnerDialog>
 
   @override
   Widget build(BuildContext context) {
-    final resultColor = widget.success
-        ? const Color(0xFF22C55E)
-        : const Color(0xFFEF4444);
+    final resultColor =
+        widget.success ? const Color(0xFF22C55E) : const Color(0xFFEF4444);
     return Dialog(
       backgroundColor: const Color(0xFF151B2B),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
@@ -1810,7 +1821,10 @@ class _CaptureSpinnerDialogState extends State<_CaptureSpinnerDialog>
           children: [
             const Text(
               'CAPSULE CAPTURE',
-              style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -1847,7 +1861,9 @@ class _CaptureSpinnerDialogState extends State<_CaptureSpinnerDialog>
                     ),
                     child: Icon(
                       _finished
-                          ? (widget.success ? Icons.check_rounded : Icons.close_rounded)
+                          ? (widget.success
+                              ? Icons.check_rounded
+                              : Icons.close_rounded)
                           : Icons.catching_pokemon_rounded,
                       color: _finished ? resultColor : Colors.white,
                       size: 42,
@@ -1855,7 +1871,8 @@ class _CaptureSpinnerDialogState extends State<_CaptureSpinnerDialog>
                   ),
                   const Positioned(
                     top: -1,
-                    child: Icon(Icons.arrow_drop_down, color: Colors.white, size: 38),
+                    child: Icon(Icons.arrow_drop_down,
+                        color: Colors.white, size: 38),
                   ),
                 ],
               ),
@@ -1865,7 +1882,10 @@ class _CaptureSpinnerDialogState extends State<_CaptureSpinnerDialog>
               _finished
                   ? (widget.success ? 'CAPTURE BERHASIL!' : 'CAPTURE GAGAL!')
                   : 'ROLLING...',
-              style: TextStyle(color: _finished ? resultColor : Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+              style: TextStyle(
+                  color: _finished ? resultColor : Colors.white,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 6),
             Text(
@@ -1902,9 +1922,8 @@ class _CaptureWheelPainter extends CustomPainter {
     final paint = Paint()..style = PaintingStyle.fill;
     const slices = 12;
     for (var i = 0; i < slices; i++) {
-      paint.color = i.isEven
-          ? const Color(0xFF22C55E)
-          : const Color(0xFFEF4444);
+      paint.color =
+          i.isEven ? const Color(0xFF22C55E) : const Color(0xFFEF4444);
       final start = -pi / 2 + (2 * pi * i / slices);
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
@@ -1954,9 +1973,15 @@ class _RewardTile extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 27),
           const SizedBox(height: 6),
-          Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900)),
+          Text(label,
+              style: TextStyle(
+                  color: color, fontSize: 10, fontWeight: FontWeight.w900)),
           const SizedBox(height: 3),
-          Text(value, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+          Text(value,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900)),
         ],
       ),
     );
